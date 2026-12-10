@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🤖 AI Document Assistant — RAG Chatbot
 
 An AI-powered Retrieval-Augmented Generation (RAG) application that allows users to upload documents and images, perform semantic search, and get accurate answers grounded in their own data.
@@ -247,3 +248,7 @@ GitHub: https://github.com/samichohan
 ---
 
 If you found this project useful, consider giving it a ⭐ on GitHub.
+=======
+# swift-rag-engine
+Fast, quota-friendly RAG assistant combining local FastEmbed indexing, PyPDF/OCR ingestion, Gemini synthesis, and browser speech playback.
+>>>>>>> f99b2a62194e645bd80fe9da671de70c7b5fef31

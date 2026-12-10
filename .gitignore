@@ -1,5 +1,6 @@
-.venv/
 .env
 __pycache__/
-data/faiss_index/
 *.pyc
+.pytest_cache/
+data/faiss_index/
+.DS_Store

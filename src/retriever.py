@@ -1,67 +1,86 @@
 """
-retriever.py
-────────────
-Similarity search with source-level metadata.
-Works with both FAISS and Pinecone stores transparently.
+Semantic Retrieval Engine
+Queries FAISS or Pinecone vector stores, deduplicates passages, and applies source filters.
 """
+
+from __future__ import annotations
 
 import os
 import sys
-sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from pathlib import Path
+from typing import Any
 
-from vector_store import load_vector_store
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from config import TOP_K
+from vector_store import load_vector_store
 
 
 def retrieve_chunks(
     query: str,
-    vectorstore=None,
+    vectorstore: Any = None,
     top_k: int = TOP_K,
     source_filter: str | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """
-    Returns a list of dicts:
-      { "text": str, "source": str, "score": float }
-
-    Args:
-        query        : user question
-        vectorstore  : pre-loaded store; loads from disk/cloud if None
-        top_k        : number of chunks to retrieve
-        source_filter: optional filename to restrict search to one document
+    Retrieve top matching passages as dictionaries:
+        {"text": str, "source": str, "score": float}
     """
-    if vectorstore is None:
-        vectorstore = load_vector_store()
+    if not query or not query.strip():
+        return []
 
-    results_with_scores = vectorstore.similarity_search_with_score(query, k=top_k * 2)
+    active_store = vectorstore if vectorstore is not None else load_vector_store()
+    if active_store is None:
+        return []
 
-    chunks = []
-    seen   = set()
+    search_limit = max(top_k * 2, top_k)
+    scored_docs = active_store.similarity_search_with_score(query.strip(), k=search_limit)
 
-    for doc, score in results_with_scores:
-        src  = doc.metadata.get("source", "unknown")
-        text = doc.page_content.strip()
+    matched_items: list[dict[str, Any]] = []
+    seen_passages: set[str] = set()
 
-        # optional single-doc filter
-        if source_filter and source_filter not in src:
+    for doc, raw_score in scored_docs:
+        passage = (doc.page_content or "").strip()
+        if not passage:
             continue
 
-        # deduplicate identical text blocks
-        if text in seen:
+        raw_source = str(doc.metadata.get("source", "unknown"))
+        clean_source = os.path.basename(raw_source)
+
+        if source_filter and source_filter.lower() not in clean_source.lower():
             continue
-        seen.add(text)
 
-        chunks.append({
-            "text"  : text,
-            "source": os.path.basename(src),
-            "score" : float(score),
-        })
+        if passage in seen_passages:
+            continue
+        seen_passages.add(passage)
 
-        if len(chunks) >= top_k:
+        matched_items.append(
+            {
+                "text": passage,
+                "source": clean_source,
+                "score": float(raw_score) if raw_score is not None else 0.0,
+            }
+        )
+
+        if len(matched_items) >= top_k:
             break
 
-    return chunks
+    return matched_items
 
 
-def retrieve_text_only(query: str, vectorstore=None, top_k: int = TOP_K) -> list[str]:
-    """Backwards-compatible helper — returns plain text list."""
-    return [c["text"] for c in retrieve_chunks(query, vectorstore, top_k)]
+def retrieve_text_only(
+    query: str,
+    vectorstore: Any = None,
+    top_k: int = TOP_K,
+    source_filter: str | None = None,
+) -> list[str]:
+    """Return only the text strings from retrieved chunks."""
+    results = retrieve_chunks(
+        query=query,
+        vectorstore=vectorstore,
+        top_k=top_k,
+        source_filter=source_filter,
+    )
+    return [entry["text"] for entry in results]

@@ -40,7 +40,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ── Aurora Indigo & Cyan Glassmorphism Styles ─────────────────────────────────
+# ── Aurora Indigo & Cyan Glassmorphism Styles + Readability Fix ───────────────
 st.markdown(
     """
     <style>
@@ -99,7 +99,7 @@ st.markdown(
             font-family: 'JetBrains Mono', monospace;
             font-size: 11px;
             font-weight: 600;
-            color: #A5B4FC;
+            color: #A5B4FC !important;
             background: rgba(99, 102, 241, 0.14);
             border: 1px solid rgba(99, 102, 241, 0.36);
             border-radius: 999px;
@@ -112,7 +112,7 @@ st.markdown(
             font-family: 'JetBrains Mono', monospace;
             font-size: 11px;
             font-weight: 600;
-            color: #67E8F9;
+            color: #67E8F9 !important;
             background: rgba(6, 182, 212, 0.14);
             border: 1px solid rgba(6, 182, 212, 0.36);
             border-radius: 999px;
@@ -218,8 +218,8 @@ st.markdown(
         }
 
         [data-testid="stChatMessage"] {
-            background: rgba(15, 23, 42, 0.82);
-            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.16);
             border-radius: 16px;
             padding: 14px 18px;
             margin-bottom: 10px;
@@ -244,6 +244,51 @@ st.markdown(
             background: linear-gradient(135deg, rgba(79, 70, 229, 0.28), rgba(8, 145, 178, 0.28)) !important;
             color: #FFFFFF !important;
             border: 1px solid rgba(103, 232, 249, 0.32);
+        }
+
+        /* ── Global Readability Fix (Overrides Streamlit Light Theme) ── */
+        .stApp p,
+        .stApp span,
+        .stApp li,
+        .stApp label,
+        section[data-testid="stSidebar"] p,
+        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] label,
+        section[data-testid="stSidebar"] h1,
+        section[data-testid="stSidebar"] h2,
+        section[data-testid="stSidebar"] h3,
+        section[data-testid="stSidebar"] h4,
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li,
+        [data-testid="stMarkdownContainer"] strong,
+        [data-testid="stMarkdownContainer"] h1,
+        [data-testid="stMarkdownContainer"] h2,
+        [data-testid="stMarkdownContainer"] h3,
+        [data-testid="stMarkdownContainer"] h4,
+        [data-testid="stChatMessage"] p,
+        [data-testid="stChatMessage"] li,
+        [data-testid="stChatMessage"] span,
+        [data-testid="stChatMessage"] strong,
+        [data-testid="stChatMessage"] div {
+            color: #F1F5F9 !important;
+        }
+
+        [data-testid="stCaptionContainer"],
+        [data-testid="stCaptionContainer"] p {
+            color: #CBD5E1 !important;
+        }
+
+        /* ── File Uploader Box Dark Mode Fix ── */
+        [data-testid="stFileUploader"] section {
+            background-color: #0F172A !important;
+            border: 1px dashed rgba(34, 211, 238, 0.45) !important;
+            border-radius: 12px !important;
+        }
+
+        [data-testid="stFileUploader"] section button {
+            background-color: #1E293B !important;
+            color: #F8FAFC !important;
+            border: 1px solid rgba(148, 163, 184, 0.35) !important;
         }
 
         /* ── Chat Input & Text Box Fix (Clear Text + Cursor) ── */
@@ -279,11 +324,11 @@ st.markdown(
 )
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-DEFAULT_CHAT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_CHAT_MODEL = "gemini-2.5-flash"
 DEFAULT_EMBED_MODEL = "models/gemini-embedding-001"
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "1800"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
-TOP_K = int(os.getenv("TOP_K", "5"))
+TOP_K = int(os.getenv("TOP_K", "3"))
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"}
 ALLOWED_TYPES = ["pdf", "txt", "png", "jpg", "jpeg", "bmp", "tiff", "webp"]
 
@@ -526,7 +571,7 @@ def extract_and_chunk(file_path: str, original_name: str) -> tuple[list[Document
 def retrieve_relevant(question: str, store: FAISS | None) -> list[dict[str, Any]]:
     if store is None or not question.strip():
         return []
-    hits = store.similarity_search_with_score(question.strip(), k=TOP_K * 2)
+    hits = store.similarity_search_with_score(question.strip(), k=TOP_K)
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for doc, score in hits:
@@ -536,8 +581,6 @@ def retrieve_relevant(question: str, store: FAISS | None) -> list[dict[str, Any]
             continue
         seen.add(txt)
         out.append({"text": txt, "source": src, "score": float(score)})
-        if len(out) >= TOP_K:
-            break
     return out
 
 
@@ -555,22 +598,26 @@ def generate_grounded_answer(
     else:
         ctx = "No matching context found in the currently loaded file(s)."
 
-    recent = history[-6:] if history else []
+    recent = history[-4:] if history else []
     hist_txt = "\n".join(
         f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}" for m in recent
     ) or "Fresh document session."
 
     sys_instruction = (
-        "You are AetherMind, a clean and accurate document Q&A assistant. "
+        "You are AetherMind, a fast and accurate document Q&A assistant. "
         "Answer ONLY using the provided context from the currently active uploaded file(s). "
-        "Cite the exact source filename when stating facts. "
+        "Keep answers concise, clear, and cite the source filename when stating facts. "
         "If the answer is not in the current file context, state clearly that it is not found in the active file."
     )
-    prompt = f"Current Session History:\n{hist_txt}\n\nActive File Context:\n{ctx}\n\nQuestion:\n{question}"
+    prompt = f"History:\n{hist_txt}\n\nContext:\n{ctx}\n\nQuestion:\n{question}"
 
     cfg = None
     if types is not None and hasattr(types, "GenerateContentConfig"):
-        cfg = types.GenerateContentConfig(system_instruction=sys_instruction, temperature=0.2)
+        cfg = types.GenerateContentConfig(
+            system_instruction=sys_instruction,
+            temperature=0.2,
+            max_output_tokens=600,
+        )
 
     resp = gemini_client.models.generate_content(model=model_name, contents=prompt, config=cfg)
     return getattr(resp, "text", None) or str(resp)

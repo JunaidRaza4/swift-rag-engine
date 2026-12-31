@@ -7,3 +7,5 @@ langchain-text-splitters
 faiss-cpu
 pypdf
 fastembed
+langchain
+langchain-google-genai

@@ -246,6 +246,32 @@ st.markdown(
             border: 1px solid rgba(103, 232, 249, 0.32);
         }
 
+        /* ── Chat Input & Text Box Fix (Clear Text + Cursor) ── */
+        input,
+        textarea,
+        [data-testid="stChatInput"] textarea {
+            color: #F8FAFC !important;
+            background-color: #0F172A !important;
+            caret-color: #22D3EE !important;
+            font-size: 16px !important;
+            line-height: 1.5 !important;
+            -webkit-text-fill-color: #F8FAFC !important;
+        }
+
+        input::placeholder,
+        textarea::placeholder,
+        [data-testid="stChatInput"] textarea::placeholder {
+            color: #94A3B8 !important;
+            opacity: 1 !important;
+            -webkit-text-fill-color: #94A3B8 !important;
+        }
+
+        [data-testid="stChatInput"] {
+            background-color: #0F172A !important;
+            border: 1px solid rgba(99, 102, 241, 0.35) !important;
+            border-radius: 14px !important;
+        }
+
         #MainMenu, footer {visibility: hidden;}
     </style>
     """,
